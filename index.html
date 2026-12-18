@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SpaceCleam</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+body{margin:0;font-family:Arial;background:#f1f5f9;padding-bottom:70px}
+input{width:100%;padding:12px;margin:6px 0;border:1px solid #ddd;border-radius:10px;box-sizing:border-box}
+button{width:100%;padding:14px;background:#16a34a;color:#fff;border:0;border-radius:10px;font-weight:bold;margin-top:8px;font-size:16px}
+button.opc{background:#f8fafc;color:#111;border:1px solid #ddd;text-align:left}
+button.gris{background:#eee;color:#111}
+.card{background:#fff;margin:10px;padding:14px;border-radius:14px}
+.hidden{display:none}
+#map{height:300px;margin:10px;border-radius:14px}
+.nav{position:fixed;bottom:0;left:0;right:0;background:#fff;display:flex;border-top:1px solid #ddd}
+.nav button{background:none;color:#333;font-size:11px;padding:10px 2px}
+.lec{border:2px solid #ddd;border-radius:12px;padding:10px;margin:8px 0}
+.big{font-size:26px;font-weight:bold;text-align:center;color:#16a34a}
+img{width:100%;border-radius:10px}
+</style>
+</head>
+<body>
+
+<div id="login">
+<div style="background:#16a34a;color:#fff;padding:20px;text-align:center">
+<h1 style="margin:0">SpaceCleam</h1><p style="margin:0">Juliaca limpia</p>
+</div>
+<div class="card">
+<b>Bienvenido</b><br><br>
+<input id="wNombre" placeholder="Tu nombre">
+<input id="wUsuario" placeholder="Tu usuario">
+<input id="wCorreo" placeholder="Correo real: juan@gmail.com">
+<input id="wPass" placeholder="Crea tu contraseña">
+<button onclick="crearCuenta()">CREAR MI CUENTA NUEVA</button>
+<button class="gris" onclick="iniciarSesion()">YA TENGO CUENTA - INICIAR SESION</button>
+<button class="gris" onclick="invitado()">ENTRAR COMO INVITADO</button>
+<p id="estadoFB">Listo. Puedes entrar.</p>
+</div>
+</div>
+
+<div id="app" class="hidden">
+<div style="background:#16a34a;color:#fff;padding:14px">
+<h1 style="margin:0">SpaceCleam</h1>
+<p style="margin:0">Hola <span id="nombreTop"></span> | <span id="pts">20</span> pts | Equipo: <span id="equipoTop">Sin equipo</span></p>
+</div>
+
+<!-- 1. REPORTE -->
+<div id="p-reporte">
+<div class="card">
+<button onclick="gps()">ACTIVAR MI UBICACION</button>
+<p id="gpsTxt" style="font-size:12px"></p>
+</div>
+<div id="map"></div>
+<div class="card">
+<b>Reportar basura - IA</b><br><br>
+<button class="gris" onclick="document.getElementById('inputCamara').click()">TOMAR FOTO CON CAMARA</button>
+<input id="inputCamara" type="file" accept="image/*" capture="environment" onchange="foto(event)" style="display:none">
+<button class="gris" onclick="document.getElementById('inputGaleria').click()">ELEGIR DE GALERIA</button>
+<input id="inputGaleria" type="file" accept="image/*" onchange="foto(event)" style="display:none">
+<img id="fotoImg" style="display:none">
+<input id="ubi" placeholder="Ubicacion...">
+<button onclick="estimar()">ESTIMAR CON IA</button>
+<div id="resIA" class="hidden">
+<div class="big" id="pesoTxt"></div>
+<p id="detalleIA" style="font-size:13px"></p>
+<button onclick="enviar()">ENVIAR REPORTE</button>
+</div>
+<p id="dupMsg" style="color:red;font-size:12px"></p>
+</div>
+<div class="card">
+<b>Tu impacto</b>
+<p>Reportes: <span id="numRep">0</span> | Peso: <span id="pesoTotal">0</span> kg | Lecciones: <span id="numLecc">0</span>/4</p>
+</div>
+</div>
+
+<!-- 2. CAPACITACION -->
+<div id="p-capacitacion" class="hidden">
+<div class="card">
+<b>Capacitacion - El nivel sube en cada leccion</b>
+<p style="font-size:12px">1: Facil | 2: Media | 3: Dificil | 4: Muy dificil</p>
+</div>
+<div class="card">
+<div class="lec" id="lec1"><b>1: Separar basura - FACIL</b><br><button onclick="abrir(1)">Empezar</button></div>
+<div class="lec" id="lec2"><b>2: Reciclar plastico - MEDIA</b><br><button onclick="abrir(2)">Empezar</button></div>
+<div class="lec" id="lec3"><b>3: Compost y organico - DIFICIL</b><br><button onclick="abrir(3)">Empezar</button></div>
+<div class="lec" id="lec4"><b>4: Juliaca limpia - MUY DIFICIL</b><br><button onclick="abrir(4)">Empezar</button></div>
+<div class="lec" id="lec5"><b>5: Seguridad en Equipo - PREVENTIVA</b><br><button onclick="abrir(5)">Empezar</button></div>
+</div>
+<div class="card hidden" id="quizCard">
+<b id="quizTitulo"></b>
+<p id="quizPregunta" style="font-weight:bold"></p>
+<div id="quizOpciones"></div>
+<p id="quizMsg"></p>
+<button id="btnSig" class="hidden" onclick="siguiente()">Siguiente</button>
+</div>
+</div>
+
+<!-- 3. EQUIPO -->
+<div id="p-equipo" class="hidden">
+<div class="card">
+<b>Mi Equipo</b>
+<p>Equipo: <span id="eqNombre">Sin equipo</span> (<span id="eqMiembros">0</span>/12)</p>
+<p id="listaMiembros">Sin equipo todavia</p>
+<p>Puntos del equipo: <b id="eqPuntos">0</b> | Kg en equipo: <b id="eqKg">0</b> kg</p>
+</div>
+
+<div class="card" id="sinEquipoCard">
+<b>Crear mi Equipo - Maximo 12 personas</b>
+<input id="nombreEquipo" placeholder="Nombre del equipo">
+<button onclick="crearEquipo()">CREAR EQUIPO</button>
+<p id="equipoMsg" style="font-size:13px"></p>
+<b>Unirme a un Equipo</b>
+<input id="codigoEquipo" placeholder="Codigo del equipo">
+<button onclick="unirseEquipo()">UNIRME</button>
+</div>
+
+<div class="card hidden" id="conEquipoCard">
+<b>LIMPIEZA EN EQUIPO - Con evidencia</b>
+<p style="font-size:12px">1. Foto ANTES de la basura. Gemini estima los kg.<br>2. Foto DESPUES del lugar limpio, como prueba.</p>
+<p>Foto ANTES - Basura junta:</p>
+<button class="gris" onclick="document.getElementById('fotoAntes').click()">TOMAR FOTO ANTES</button>
+<input id="fotoAntes" type="file" accept="image/*" capture="environment" onchange="fotoEquipo(event, 'antes')" style="display:none">
+<img id="imgAntes" style="display:none">
+<p>Foto DESPUES - Lugar limpio:</p>
+<button class="gris" onclick="document.getElementById('fotoDespues').click()">TOMAR FOTO DESPUES</button>
+<input id="fotoDespues" type="file" accept="image/*" capture="environment" onchange="fotoEquipo(event, 'despues')" style="display:none">
+<img id="imgDespues" style="display:none">
+<p id="kgEquipoTxt" style="font-weight:bold">Kg estimados por IA: --</p>
+<button onclick="limpiezaEquipo()">REGISTRAR LIMPIEZA EN EQUIPO</button>
+<p id="limpiezaMsg" style="font-size:13px"></p>
+<button class="gris" onclick="salirEquipo()">SALIR DEL EQUIPO</button>
+</div>
+
+<div class="card hidden" id="infoEquipoCard">
+<b>Informacion del equipo</b>
+<p id="infoEquipoTxt">Todavia no hay limpiezas</p>
+</div>
+</div>
+
+<!-- 4. RECOMPENSAS -->
+<div id="p-recompensas" class="hidden">
+<div class="card">
+<b>Recompensas</b>
+<p>Tienes <b id="pts3">20</b> pts</p>
+</div>
+<div class="card">
+<p><b>Arroz 1 kg</b> - 100 pts <button onclick="canjear(100,'Arroz')">Canjear</button></p>
+<p><b>Fideos</b> - 100 pts <button onclick="canjear(100,'Fideos')">Canjear</button></p>
+<p><b>Aceite 1L</b> - 120 pts <button onclick="canjear(120,'Aceite')">Canjear</button></p>
+<p><b>Vaso</b> - 80 pts <button onclick="canjear(80,'Vaso')">Canjear</button></p>
+<p><b>Platos x2</b> - 150 pts <button onclick="canjear(150,'Platos')">Canjear</button></p>
+<p><b>Olla</b> - 300 pts <button onclick="canjear(300,'Olla')">Canjear</button></p>
+<p><b>Celular basico</b> - 30000 pts <button onclick="canjear(30000,'Celular')">Canjear</button></p>
+<p><b>Televisor</b> - 50000 pts <button onclick="canjear(50000,'Televisor')">Canjear</button></p>
+</div>
+<div class="card">
+<b>Mis canjes</b>
+<div class="card" style="background:#fff3cd">
+<b>Tus codigos se canjean en el Municipio o en un Local Autorizado</b>
+<p style="font-size:13px">Acercate con tu codigo al lugar mas cercano...</p>
+<div id="listaMisCanjes"></div>
+</div>
+<p id="listaCanjes">Todavia no canjeaste nada</p>
+</div>
+</div>
+
+<!-- 5. PERFIL -->
+<div id="p-perfil" class="hidden">
+<div class="card">
+<b>Mi Perfil</b>
+<p>Nombre: <span id="perNombre"></span></p>
+<p>Usuario: <span id="perUsuario"></span></p>
+<p>Correo: <span id="perCorreo"></span></p>
+<p>Puntos: <b id="perPts">20</b></p>
+<p>Reportes: <span id="perRep">0</span> | Peso: <span id="perPeso">0</span> kg</p>
+<p>Equipo: <span id="perEquipo">Sin equipo</span></p>
+<p>Lecciones: <span id="perLecc">0</span>/4</p>
+<button class="gris" onclick="salir()">SALIR</button>
+</div>
+<div class="card">
+<b>Recompensas canjeadas</b>
+<p id="perCanjes">Todavia no canjeaste nada</p>
+</div>
+</div>
+
+<div class="nav">
+<button onclick="ir('reporte')">Reporte</button>
+<button onclick="ir('capacitacion')">Capacitacion</button>
+<button onclick="ir('equipo')">Equipo</button>
+<button onclick="ir('recompensas')">Recompensas</button>
+<button onclick="ir('perfil')">Perfil</button>
+</div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+var map = null;
+var pts = 20;
+var rep = 0;
+var pesoA = 0;
+var pesoActual = 0;
+var tieneFoto = false;
+var fotoB64 = "";
+var fotoHash = "";
+var lecHechas = [];
+var canjesHechos = [];
+var miUid = null;
+var miNombre = "";
+var miUsuario = "";
+var miCorreo = "";
+var miEquipoId = null;
+var miEquipoNombre = "Sin equipo";
+var auth = null;
+var db = null;
+var ultimoReporte = 0;
+var hashesUsados = [];
+var KEY = "AQ.Ab8RN6LxsyFYvUnb-3pmhLkHfyoK7nZ3IXbFqMWhKTS_6BfbpQ";
+var cfg = {
+  apiKey: "AIzaSyB3DrSh-Oc3M3-njT4yV8pZVlJQjK5wvKw",
+  authDomain: "spacecleam-8b0b1.firebaseapp.com",
+  projectId: "spacecleam-8b0b1",
+  storageBucket: "spacecleam-8b0b1.firebasestorage.app",
+  messagingSenderId: "457668538907",
+  appId: "1:457668538907:web:82d4dfbe530d2cb222bebe"
+};
+try {
+  firebase.initializeApp(cfg);
+  auth = firebase.auth();
+  db = firebase.firestore();
+} catch(e) { console.log("Modo local"); }
+function ir(p) {
+  var paginas = ["reporte", "capacitacion", "equipo", "recompensas", "perfil"];
+  paginas.forEach(function(k) {
+    document.getElementById("p-" + k).classList.toggle("hidden", p !== k);
+  });
+  window.scrollTo(0, 0);
+  if (p === "reporte" && map) {
+    setTimeout(function() { map.invalidateSize(); }, 200);
+  }
+}
+function datosLogin() {
+  return {
+    n: document.getElementById("wNombre").value.trim(),
+    u: document.getElementById("wUsuario").value.trim(),
+    c: document.getElementById("wCorreo").value.trim(),
+    p: document.getElementById("wPass").value.trim()
+  };
+}
+function abrirApp(nombre, usuario, correo, puntos, rep2, peso, lecc, eqId, eqNombre, canjes) {
+  pts = puntos; rep = rep2; pesoA = peso;
+  lecHechas = lecc || []; canjesHechos = canjes || [];
+  miNombre = nombre; miUsuario = usuario; miCorreo = correo;
+  miEquipoId = eqId; miEquipoNombre = eqNombre;
+  document.getElementById("login").classList.add("hidden");
+  document.getElementById("app").classList.remove("hidden");
+  document.getElementById("nombreTop").innerText = nombre;
+  document.getElementById("equipoTop").innerText = eqNombre;
+  document.getElementById("pts").innerText = puntos;
+  document.getElementById("pts3").innerText = puntos;
+  document.getElementById("numRep").innerText = rep;
+  document.getElementById("pesoTotal").innerText = peso;
+  document.getElementById("numLecc").innerText = lecHechas.length;
+  document.getElementById("perNombre").innerText = nombre;
+  document.getElementById("perUsuario").innerText = usuario;
+  document.getElementById("perCorreo").innerText = correo;
+  document.getElementById("perPts").innerText = puntos;
+  document.getElementById("perRep").innerText = rep;
+  document.getElementById("perPeso").innerText = peso;
+  document.getElementById("perEquipo").innerText = eqNombre;
+  document.getElementById("perLecc").innerText = lecHechas.length;
+  document.getElementById("eqNombre").innerText = eqNombre;
+  document.getElementById("listaCanjes").innerText = canjesHechos.length ? canjesHechos.join(", ") : "Todavia no canjeaste nada";
+  document.getElementById("perCanjes").innerText = canjesHechos.length ? canjesHechos.join(", ") : "Todavia no canjeaste nada";
+  lecHechas.forEach(function(id) {
+    var el = document.getElementById("lec" + id);
+    if (el) el.style.background = "#f0fdf4";
+  });
+  if (eqId) cargarMiembros(eqId);
+  setTimeout(function() {
+    if (!map) {
+      try {
+        map = L.map("map").setView([-15.4905, -70.1278], 14);
+        L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}").addTo(map);
+        L.marker([-15.490, -70.127]).addTo(map).bindPopup("Plaza Juliaca");
+        map.invalidateSize();
+      } catch(err) {
+        document.getElementById("gpsTxt").innerText = "Mapa no cargo: " + err.message;
+      }
+    }
+  }, 300);
+  guardarSesion();
+}
+async function crearCuenta() {
+  var d = datosLogin();
+  if (!d.n) { alert("Falta tu nombre"); return; }
+  if (!d.u) { alert("Falta tu usuario"); return; }
+  if (!d.c || d.c.indexOf("@") < 0) { alert("Pon correo real con @"); return; }
+  if (!d.p || d.p.length < 5) { alert("Crea tu contraseña de 5 o mas"); return; }
+  if (!auth) { abrirApp(d.n, d.u, d.c, 20, 0, 0, [], null, "Sin equipo", []); return; }
+  try {
+    var cred = await auth.createUserWithEmailAndPassword(d.c, d.p);
+    miUid = cred.user.uid;
+    await db.collection("usuarios").doc(miUid).set({
+      nombre: d.n, usuario: d.u.toLowerCase(), correo: d.c, puntos: 20,
+      reportes: 0, peso: 0, lecciones: [], canjes: [],
+      equipo: null, equipoNombre: "Sin equipo", fecha: new Date()
+    });
+    abrirApp(d.n, d.u, d.c, 20, 0, 0, [], null, "Sin equipo", []);
+  } catch(e) {
+    if (e.code === "auth/email-already-in-use") {
+      alert("Ese correo ya tiene cuenta. Dale a YA TENGO CUENTA.");
+    } else {
+      alert("Error: " + e.message);
+      abrirApp(d.n, d.u, d.c, 20, 0, 0, [], null, "Sin equipo", []);
+    }
+  }
+}
+async function iniciarSesion() {
+  var d = datosLogin();
+  if (!d.c || d.c.indexOf("@") < 0) { alert("Pon tu correo"); return; }
+  if (!d.p) { alert("Pon tu contraseña"); return; }
+  if (!auth) { alert("Firebase no cargo, entra como invitado"); return; }
+  try {
+    var cred2 = await auth.signInWithEmailAndPassword(d.c, d.p);
+    miUid = cred2.user.uid;
+    var doc = await db.collection("usuarios").doc(miUid).get();
+    if (!doc.exists) {
+      abrirApp(d.n || "Usuario", d.u || "usuario", d.c, 20, 0, 0, [], null, "Sin equipo", []);
+    } else {
+      var dd = doc.data();
+      abrirApp(dd.nombre, dd.usuario || d.u, dd.correo || d.c, dd.puntos, dd.reportes, dd.peso, dd.lecciones || [], dd.equipo || null, dd.equipoNombre || "Sin equipo", dd.canjes || []);
+    }
+  } catch(e) {
+    alert("No encontramos esa cuenta o la contraseña esta mal.");
+  }
+}
+function invitado() {
+  var si = confirm("MODO INVITADO. Puedes probar todo, PERO si cierras la app pierdes tus puntos y reportes. Entrar como invitado?");
+  if (!si) return;
+  var n = document.getElementById("wNombre").value.trim() || "Invitado";
+  var u = document.getElementById("wUsuario").value.trim() || "invitado";
+  miUid = "INVITADO_" + Date.now();
+  abrirApp(n, u, "invitado@sin-cuenta", 20, 0, 0, [], null, "Sin equipo", []);
+}
+function salir() {
+  document.getElementById("app").classList.add("hidden");
+  document.getElementById("login").classList.remove("hidden");
+}
+function gps() {
+  if (!navigator.geolocation) { alert("Sin GPS"); return; }
+  navigator.geolocation.getCurrentPosition(function(pos) {
+    var lat = pos.coords.latitude;
+    var lng = pos.coords.longitude;
+    document.getElementById("gpsTxt").innerText = "GPS: " + lat.toFixed(5) + ", " + lng.toFixed(5);
+    document.getElementById("ubi").value = "Lat: " + lat.toFixed(5) + ", Lng: " + lng.toFixed(5);
+    if (map) {
+      map.setView([lat, lng], 17);
+      L.circleMarker([lat, lng], { color: "blue", fillColor: "blue", fillOpacity: 1, radius: 9 }).addTo(map).bindPopup("Tu estas aqui").openPopup();
+    }
+  });
+}
+function hashFoto(s) {
+  var h = 0;
+  for (var i = 0; i < s.length; i += 100) { h = (h * 31 + s.charCodeAt(i)) % 1000000007; }
+  return "h" + h + "_" + s.length;
+}
+function foto(e) {
+  var f = e.target.files[0];
+  if (!f) return;
+  var r = new FileReader();
+  r.onload = function(ev) {
+    var img = new Image();
+    img.onload = function() {
+      var c = document.createElement("canvas");
+      var w = img.width; var h = img.height;
+      if (w > 1024) { h = h * 1024 / w; w = 1024; }
+      c.width = w; c.height = h;
+      c.getContext("2d").drawImage(img, 0, 0, w, h);
+      var ch = c.toDataURL("image/jpeg", 0.7);
+      document.getElementById("fotoImg").src = ch;
+      document.getElementById("fotoImg").style.display = "block";
+      fotoB64 = ch.split(",")[1];
+      fotoHash = hashFoto(fotoB64);
+      tieneFoto = true;
+      document.getElementById("dupMsg").innerText = "";
+    };
+    img.src = ev.target.result;
+  };
+  r.readAsDataURL(f);
+}
+async function estimar() {
+  if (!tieneFoto) { alert("Primero toma una foto"); return; }
+  if (KEY === "PON_TU_KEY_AQUI") { alert("Falta tu Key de IA"); return; }
+  if (hashesUsados.indexOf(fotoHash) >= 0) { alert("Esa foto ya la reportaste"); return; }
+  document.getElementById("resIA").classList.remove("hidden");
+  document.getElementById("pesoTxt").innerText = "Analizando...";
+  try {
+    var prompt = "Devuelve SOLO un JSON con plastico, organico, carton, vidrio, metal y volumen_m3. Ejemplo: plastico 40, organico 30, carton 15, vidrio 10, metal 5, volumen 0.5";
+    var url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=" + KEY;
+    var cuerpo = { contents: [{ parts: [{ text: prompt }, { inlineData: { mimeType: "image/jpeg", data: fotoB64 } }] }] };
+    var resp = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) });
+    var datos = await resp.json();
+    if (datos.error) {
+      document.getElementById("pesoTxt").innerText = "Error API";
+      document.getElementById("detalleIA").innerText = "Error API: " + datos.error.message;
+      return;
+    }
+    var texto = datos.candidates[0].content.parts[0].text;
+    texto = texto.split("`").join("").split("json").join("").trim();
+    if (texto.charAt(0) !== "{") { texto = "{" + texto + "}"; }
+    var j = JSON.parse(texto);
+    var dens = (j.plastico/100*80) + (j.organico/100*600) + (j.carton/100*50) + (j.vidrio/100*800) + (j.metal/100*300);
+    pesoActual = Math.round(j.volumen_m3 * dens);
+    document.getElementById("pesoTxt").innerText = pesoActual + " kg";
+    document.getElementById("detalleIA").innerText = "Plastico " + j.plastico + " - Organico " + j.organico + " - Carton " + j.carton + " - Vidrio " + j.vidrio + " - Metal " + j.metal;
+  } catch(e) {
+    document.getElementById("pesoTxt").innerText = "Error";
+    document.getElementById("detalleIA").innerText = e.message;
+  }
+}
+async function enviar() {
+  if (pesoActual === 0) { alert("Primero estima"); return; }
+  if (hashesUsados.indexOf(fotoHash) >= 0) { alert("Esa foto ya la reportaste"); return; }
+  var ahora = Date.now();
+  if (ahora - ultimoReporte < 120000) { alert("Espera 2 minutos entre reportes"); return; }
+  var p = pesoActual > 500 ? 25 : 10;
+  pts += p; rep++; pesoA += pesoActual;
+  hashesUsados.push(fotoHash);
+  ultimoReporte = ahora;
+  document.getElementById("pts").innerText = pts;
+  document.getElementById("pts3").innerText = pts;
+  document.getElementById("perPts").innerText = pts;
+  document.getElementById("numRep").innerText = rep;
+  document.getElementById("perRep").innerText = rep;
+  document.getElementById("pesoTotal").innerText = pesoA;
+  document.getElementById("perPeso").innerText = pesoA;
+  if (miUid && db && miUid.indexOf("INVITADO") < 0) {
+    try {
+      await db.collection("usuarios").doc(miUid).update({ puntos: pts, reportes: rep, peso: pesoA });
+      var fotoChica = "data:image/jpeg;base64," + fotoB64.substring(0, 80000);
+      await db.collection("reportes").add({
+        uid: miUid, nombre: miNombre, peso: pesoActual, fecha: new Date(),
+        ubicacion: document.getElementById("ubi").value, foto: fotoChica,
+        hash: fotoHash, equipo: miEquipoId, equipoNombre: miEquipoNombre
+      });
+    } catch(e) {}
+  }
+  alert("Reporte guardado! " + pesoActual + " kg - +" + p + " pts");
+}
+async function canjear(c, n) {
+  if (pts < c) { alert("Te faltan puntos, tienes " + pts); return; }
+  pts -= c;
+  var codigo = "";
+  var existe = true;
+  var intentos = 0;
+  while (existe && intentos < 5) {
+    codigo = "SC-" + Math.floor(1000 + Math.random() * 9000);
+    intentos++;
+    try {
+      var snap = await db.collection("canjes").where("codigo", "==", codigo).get();
+      existe = !snap.empty;
+    } catch(e) { existe = false; }
+  }
+  canjesHechos.push(n + " - Codigo: " + codigo + " - SIN USAR");
+var divCanjes = document.getElementById("listaMisCanjes");
+if (divCanjes) {
+  var b = document.createElement("div");
+  b.style = "border:1px solid #ccc;padding:8px;margin:5px;border-radius:8px";
+
+  b.innerHTML = "<b>" + n + "</b><br>Codigo: <b>" + codigo + "</b> - SIN USAR";
+  b.innerHTML += "<br><button onclick=\"alert('Tu codigo es: " + codigo + "')\">VER CODIGO</button>";  
+  divCanjes.appendChild(b);
+}
+  document.getElementById("pts").innerText = pts;
+  document.getElementById("pts3").innerText = pts;
+  document.getElementById("perPts").innerText = pts;
+  document.getElementById("listaCanjes").innerText = canjesHechos.join(", ");
+  document.getElementById("perCanjes").innerText = canjesHechos.join(", ");
+  if (miUid && db && miUid.indexOf("INVITADO") < 0) {
+    try {
+      await db.collection("usuarios").doc(miUid).update({ puntos: pts, canjes: canjesHechos });
+      await db.collection("canjes").add({ uid: miUid, nombre: miNombre, usuario: miUsuario, premio: n, puntos: c, codigo: codigo, usado: false, fecha: new Date() });
+    } catch(e) {}
+  }
+  alert("Canjeaste: " + n + " Codigo: " + codigo);
+}
+async function crearEquipo() {
+  var nombreEq = document.getElementById("nombreEquipo").value.trim();
+  if (!nombreEq) { alert("Pon nombre al equipo"); return; }
+  if (miEquipoId) { alert("Ya tienes equipo: " + miEquipoNombre); return; }
+  var codigo = "EQ" + Math.floor(1000 + Math.random() * 9000);
+  if (!db) {
+    miEquipoId = "LOCAL"; miEquipoNombre = nombreEq;
+    document.getElementById("equipoMsg").innerText = "Equipo creado en modo local! Codigo: " + codigo + " - Maximo 12";
+    document.getElementById("equipoTop").innerText = nombreEq;
+    document.getElementById("eqNombre").innerText = nombreEq;
+    document.getElementById("perEquipo").innerText = nombreEq;
+    return;
+  }
+  try {
+    var docRef = await db.collection("equipos").add({
+      nombre: nombreEq, codigo: codigo, lider: miUid, liderNombre: miNombre,
+      miembros: [miUid], miembrosNombres: [miNombre], puntos: pts, fecha: new Date()
+    });
+    miEquipoId = docRef.id; miEquipoNombre = nombreEq;
+    await db.collection("usuarios").doc(miUid).update({ equipo: miEquipoId, equipoNombre: nombreEq });
+    document.getElementById("equipoTop").innerText = nombreEq;
+    document.getElementById("eqNombre").innerText = nombreEq;
+    document.getElementById("perEquipo").innerText = nombreEq;
+    document.getElementById("eqMiembros").innerText = "1";
+    document.getElementById("equipoMsg").innerText = "Equipo creado! Codigo para invitar: " + codigo + " - Maximo 12 personas.";
+    cargarMiembros(miEquipoId);
+  } catch(e) { alert("Error: " + e.message); }
+}
+async function unirseEquipo() {
+  if (miUid && miUid.indexOf("INVITADO") >= 0) { alert("En modo Invitado no puedes unirte. Crea tu cuenta."); return; }
+  var codigo = document.getElementById("codigoEquipo").value.trim().toUpperCase();
+  if (!codigo) { alert("Pon el codigo"); return; }
+  if (miEquipoId) { alert("Ya tienes equipo"); return; }
+  try {
+    var snap = await db.collection("equipos").where("codigo", "==", codigo).get();
+    if (snap.empty) { alert("Codigo no existe"); return; }
+    var doc = snap.docs[0];
+    var d = doc.data();
+    if (d.miembros.indexOf(miUid) >= 0) { alert("Ya estas en este equipo, no puedes unirte 2 veces."); return; }
+    if (d.miembros.length >= 12) { alert("Este equipo ya tiene 12 personas, es el maximo."); return; }
+    d.miembros.push(miUid);
+    d.miembrosNombres.push(miNombre);
+    await db.collection("equipos").doc(doc.id).update({ miembros: d.miembros, miembrosNombres: d.miembrosNombres });
+    miEquipoId = doc.id; miEquipoNombre = d.nombre;
+    await db.collection("usuarios").doc(miUid).update({ equipo: miEquipoId, equipoNombre: d.nombre });
+    document.getElementById("equipoTop").innerText = d.nombre;
+    document.getElementById("eqNombre").innerText = d.nombre;
+    document.getElementById("perEquipo").innerText = d.nombre;
+    document.getElementById("eqMiembros").innerText = d.miembros.length;
+    document.getElementById("equipoMsg").innerText = "Te uniste a: " + d.nombre + " - Ahora son " + d.miembros.length + "/12";
+    cargarMiembros(miEquipoId);
+  } catch(e) { alert("Error: " + e.message); }
+}
+async function cargarMiembros(eqId) {
+  if (!db || eqId === "LOCAL") return;
+  try {
+    var doc = await db.collection("equipos").doc(eqId).get();
+    if (!doc.exists) return;
+    var d = doc.data();
+    document.getElementById("listaMiembros").innerText = d.miembrosNombres.join(", ") + " - " + d.miembros.length + "/12 - Codigo: " + d.codigo;
+    document.getElementById("eqMiembros").innerText = d.miembros.length;
+    document.getElementById("sinEquipoCard").classList.add("hidden");
+    document.getElementById("conEquipoCard").classList.remove("hidden");
+    document.getElementById("infoEquipoCard").classList.remove("hidden");
+  } catch(e) {}
+}
+var LEC = {
+  1: { t: "Leccion 1: Separar basura - FACIL", p: [
+    { q: "Donde va la cascara de platano?", o: ["Organico", "Plastico"], ok: 0, e: "Cascara = organico" },
+    { q: "Donde va la botella de plastico?", o: ["Organico", "Plastico"], ok: 1, e: "Plastico separado" },
+    { q: "Que haces primero con la botella?", o: ["Lavarla y aplastarla", "Tirarla sucia"], ok: 0, e: "Se lava" }
+  ]},
+  2: { t: "Leccion 2: Reciclar plastico - MEDIA", p: [
+    { q: "Que plastico NO se recicla en Juliaca?", o: ["Botella PET limpia", "Bolsa con restos de aceite"], ok: 1, e: "Aceite contamina" },
+    { q: "Si una botella tiene tapa, que haces?", o: ["Quitas la tapa y la reciclas aparte", "La tiras con tapa"], ok: 0, e: "Tapa aparte" },
+    { q: "Que significa el numero 1 en la botella?", o: ["Es PET, si se recicla", "Es basura"], ok: 0, e: "1 = PET" }
+  ]},
+  3: { t: "Leccion 3: Compost - DIFICIL", p: [
+    { q: "Que NO va al compost aunque sea organico?", o: ["Cascaras de fruta", "Carne con grasa y huesos"], ok: 1, e: "Carne atrae perros" },
+    { q: "Si tu compost huele feo, que falta?", o: ["Hojas secas y aire", "Mas agua"], ok: 0, e: "Falta seco y aire" },
+    { q: "Cuanto tarda el compost en estar listo?", o: ["2 a 3 meses", "2 dias"], ok: 0, e: "2 a 3 meses" }
+  ]},
+  4: { t: "Leccion 4: Juliaca limpia - MUY DIFICIL", p: [
+    { q: "Tu equipo encuentra basura en un canal. Que hacen primero?", o: ["Reportan con foto y ubicacion, luego limpian", "Limpian sin reportar"], ok: 0, e: "Reportar primero" },
+    { q: "Un vecino quema basura en la calle. Que es lo correcto?", o: ["Explicarle que contamina y ofrecerle reciclar", "Dejarlo quemar"], ok: 0, e: "Ensenar, no pelear" },
+    { q: "Si tu equipo tiene 12 personas, cuantas bolsas de 20 kg juntan si cada uno junta 2?", o: ["24 bolsas = 480 kg", "12 bolsas"], ok: 0, e: "12 x 2 = 24" }
+  ]},
+  5: { t: "Leccion 5: Seguridad en Equipo - PREVENTIVA", p: [
+    { q: "Antes de limpiar un canal, que deben usar todos?", o: ["Guantes y mascarilla", "Nada, con las manos"], ok: 0, e: "Guantes y mascarilla siempre" },
+    { q: "Si encuentran vidrios rotos o jeringas, que hacen?", o: ["No tocarlos, avisar al lider y usar pinzas", "Recogerlos con la mano"], ok: 0, e: "Vidrio y jeringas no se tocan con la mano" },
+    { q: "Si un compañero se corta, que hacen primero?", o: ["Parar, lavar la herida y avisar", "Seguir limpiando"], ok: 0, e: "Primero la seguridad" }
+]},
+};
+var lecAct = 0;
+var pregAct = 0;
+function abrir(id) {
+  if (lecHechas.includes(id)) { alert("Ya la completaste"); return; }
+  lecAct = id; pregAct = 0;
+  document.getElementById("quizCard").classList.remove("hidden");
+  document.getElementById("quizTitulo").innerText = LEC[id].t;
+  mostrarP();
+}
+function mostrarP() {
+  var p = LEC[lecAct].p[pregAct];
+  document.getElementById("quizPregunta").innerText = "Pregunta " + (pregAct + 1) + "/3: " + p.q;
+  document.getElementById("quizMsg").innerText = "";
+  document.getElementById("btnSig").classList.add("hidden");
+  var cont = document.getElementById("quizOpciones");
+  cont.innerHTML = "";
+  p.o.forEach(function(op, i) {
+    var b = document.createElement("button");
+    b.className = "opc";
+    b.innerText = op;
+    b.onclick = function() {
+      document.querySelectorAll(".opc").forEach(function(x) { x.disabled = true; });
+      if (i === p.ok) {
+        b.style.background = "#dcfce7";
+        document.getElementById("quizMsg").innerText = "Bien " + p.e;
+      } else {
+        b.style.background = "#fee2e2";
+        document.getElementById("quizMsg").innerText = "Mal " + p.e;
+      }
+      document.getElementById("btnSig").classList.remove("hidden");
+    };
+    cont.appendChild(b);
+  });
+}
+async function siguiente() {
+  pregAct++;
+  if (pregAct >= 3) {
+    lecHechas.push(lecAct);
+    pts += 10;
+    document.getElementById("pts").innerText = pts;
+    document.getElementById("pts3").innerText = pts;
+    document.getElementById("perPts").innerText = pts;
+    document.getElementById("numLecc").innerText = lecHechas.length;
+    document.getElementById("perLecc").innerText = lecHechas.length;
+    document.getElementById("lec" + lecAct).style.background = "#f0fdf4";
+    if (miUid && db && miUid.indexOf("INVITADO") < 0) {
+      try { await db.collection("usuarios").doc(miUid).update({ lecciones: lecHechas, puntos: pts }); } catch(e) {}
+    }
+    alert("Leccion completada! +10 pts");
+    document.getElementById("quizCard").classList.add("hidden");
+    return;
+  }
+  mostrarP();
+}
+var eqPuntosTotal = 0;
+var eqKgTotal = 0;
+var historialLimpieza = [];
+var fotoAntesB64 = "";
+var fotoDespuesB64 = "";
+var kgEquipoIA = 0;
+function fotoEquipo(e, tipo) {
+  var f = e.target.files[0];
+  if (!f) return;
+  var r = new FileReader();
+  r.onload = function(ev) {
+    var img = new Image();
+    img.onload = function() {
+      var c = document.createElement("canvas");
+      var w = img.width; var h = img.height;
+      if (w > 1024) { h = h * 1024 / w; w = 1024; }
+      c.width = w; c.height = h;
+      c.getContext("2d").drawImage(img, 0, 0, w, h);
+      var ch = c.toDataURL("image/jpeg", 0.7);
+      if (tipo === "antes") {
+        fotoAntesB64 = ch.split(",")[1];
+        document.getElementById("imgAntes").src = ch;
+        document.getElementById("imgAntes").style.display = "block";
+        estimarKgEquipo();
+      } else {
+        fotoDespuesB64 = ch.split(",")[1];
+        document.getElementById("imgDespues").src = ch;
+        document.getElementById("imgDespues").style.display = "block";
+      }
+    };
+    img.src = ev.target.result;
+  };
+  r.readAsDataURL(f);
+}
+async function estimarKgEquipo() {
+  if (!fotoAntesB64) return;
+  document.getElementById("kgEquipoTxt").innerText = "Estimando kg con IA...";
+  try {
+    var prompt = "Devuelve SOLO un JSON con plastico, organico, carton, vidrio, metal y volumen_m3. Ejemplo: plastico 40, organico 30, carton 15, vidrio 10, metal 5, volumen 0.5";
+    var url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=" + KEY;
+    var cuerpo = { contents: [{ parts: [{ text: prompt }, { inlineData: { mimeType: "image/jpeg", data: fotoAntesB64 } }] }] };
+    var resp = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) });
+    var datos = await resp.json();
+    if (datos.error) { document.getElementById("kgEquipoTxt").innerText = "Error IA: " + datos.error.message; return; }
+    var texto = datos.candidates[0].content.parts[0].text;
+    texto = texto.split("`").join("").split("json").join("").trim();
+    if (texto.charAt(0) !== "{") { texto = "{" + texto + "}"; }
+    var j = JSON.parse(texto);
+    var dens = (j.plastico/100*80) + (j.organico/100*600) + (j.carton/100*50) + (j.vidrio/100*800) + (j.metal/100*300);
+    kgEquipoIA = Math.round(j.volumen_m3 * dens);
+    document.getElementById("kgEquipoTxt").innerText = "Kg estimados por IA: " + kgEquipoIA + " kg";
+  } catch(e) { document.getElementById("kgEquipoTxt").innerText = "Error: " + e.message; }
+}
+function limpiezaEquipo() {
+  if (!miEquipoId) { alert("Primero crea o unete a un equipo"); return; }
+  if (!fotoAntesB64) { alert("Falta la Foto ANTES de la basura"); return; }
+  if (!fotoDespuesB64) { alert("Falta la Foto DESPUES del lugar limpio. Sin evidencia no hay puntos."); return; }
+  if (!kgEquipoIA || kgEquipoIA <= 0) { alert("Espera a que la IA estime los kg"); return; }
+  var kg = kgEquipoIA;
+  var puntosGanados = Math.round(kg * 5);
+  if (puntosGanados > 100) puntosGanados = 100;
+  pts += puntosGanados;
+  eqPuntosTotal += puntosGanados;
+  eqKgTotal += kg;
+  historialLimpieza.push(kg + " kg - +" + puntosGanados + " pts");
+  document.getElementById("pts").innerText = pts;
+  document.getElementById("pts3").innerText = pts;
+  document.getElementById("perPts").innerText = pts;
+  document.getElementById("eqPuntos").innerText = eqPuntosTotal;
+  document.getElementById("eqKg").innerText = eqKgTotal;
+  document.getElementById("infoEquipoTxt").innerText = historialLimpieza.join(" | ");
+  document.getElementById("limpiezaMsg").innerText = "Limpieza registrada con evidencia! " + kg + " kg = +" + puntosGanados + " pts para cada miembro.";
+  if (miUid && db && miUid.indexOf("INVITADO") < 0) {
+    db.collection("equipos").doc(miEquipoId).update({ puntos: eqPuntosTotal }).catch(function(){});
+    db.collection("limpiezas").add({ equipo: miEquipoId, equipoNombre: miEquipoNombre, kg: kg, puntos: puntosGanados, fecha: new Date(), por: miNombre, fotoAntes: "data:image/jpeg;base64," + fotoAntesB64.substring(0, 80000), fotoDespues: "data:image/jpeg;base64," + fotoDespuesB64.substring(0, 80000) }).catch(function(){});
+  }
+  alert("Limpieza registrada con evidencia! " + kg + " kg = +" + puntosGanados + " pts");
+  fotoAntesB64 = ""; fotoDespuesB64 = ""; kgEquipoIA = 0;
+}
+async function salirEquipo() {
+  if (!confirm("Seguro que quieres salir del equipo?")) return;
+  if (miEquipoId && db && miEquipoId !== "LOCAL" && miUid.indexOf("INVITADO") < 0) {
+    try {
+      var doc = await db.collection("equipos").doc(miEquipoId).get();
+      if (doc.exists) {
+        var d = doc.data();
+        var idx = d.miembros.indexOf(miUid);
+        if (idx >= 0) { d.miembros.splice(idx, 1); d.miembrosNombres.splice(idx, 1); }
+        await db.collection("equipos").doc(miEquipoId).update({ miembros: d.miembros, miembrosNombres: d.miembrosNombres });
+      }
+      await db.collection("usuarios").doc(miUid).update({ equipo: null, equipoNombre: "Sin equipo" });
+    } catch(e) {}
+  }
+  miEquipoId = null;
+  miEquipoNombre = "Sin equipo";
+  document.getElementById("equipoTop").innerText = "Sin equipo";
+  document.getElementById("eqNombre").innerText = "Sin equipo";
+  document.getElementById("perEquipo").innerText = "Sin equipo";
+  document.getElementById("eqMiembros").innerText = "0";
+  document.getElementById("listaMiembros").innerText = "Sin equipo todavia";
+  document.getElementById("sinEquipoCard").classList.remove("hidden");
+  document.getElementById("conEquipoCard").classList.add("hidden");
+  document.getElementById("infoEquipoCard").classList.add("hidden");
+}
+async function validarCodigo() {
+  var codigo = document.getElementById("codigoValidar").value.trim().toUpperCase();
+  if (!codigo) { alert("Pon el codigo"); return; }
+  if (!db) { alert("Necesitas internet y Firebase para validar"); return; }
+  try {
+    var snap = await db.collection("canjes").where("codigo", "==", codigo).get();
+    if (snap.empty) {
+      document.getElementById("validarMsg").innerText = "Codigo NO existe. No le des premio, es falso.";
+      alert("Codigo NO existe. No le des premio.");
+      return;
+    }
+    var doc = snap.docs[0];
+    var d = doc.data();
+    if (d.usado === true) {
+      document.getElementById("validarMsg").innerText = "Codigo YA USADO por " + d.nombre + " el " + (d.fecha ? d.fecha.toDate().toLocaleString() : "") + ". NO le des otro premio.";
+      alert("Este codigo YA FUE USADO por " + d.nombre + ". No le des premio.");
+      return;
+    }
+    await db.collection("canjes").doc(doc.id).update({ usado: true, usadoFecha: new Date() });
+    document.getElementById("validarMsg").innerText = "Codigo VALIDO. Entrégale: " + d.premio + " a " + d.nombre + " (" + d.usuario + "). Ahora este codigo quedo marcado como USADO y ya no sirve.";
+    alert("Codigo VALIDO. Entrégale: " + d.premio + " a " + d.nombre + ". Ahora ya quedo marcado como USADO.");
+  } catch(e) { alert("Error al validar: " + e.message); }
+}
+// GUARDAR SESION PARA QUE NO SE CIERRE AL RECARGAR
+function guardarSesion() {
+  localStorage.setItem("space_sesion", JSON.stringify({ nombre: miNombre, usuario: miUsuario, correo: miCorreo, puntos: pts, rep: rep, peso: pesoA, lecc: lecHechas, eqId: miEquipoId, eqNombre: miEquipoNombre, canjes: canjesHechos }));
+}
+function cargarSesion() {
+  var g = localStorage.getItem("space_sesion");
+  if (!g) return;
+  try {
+    var s = JSON.parse(g);
+    abrirApp(s.nombre, s.usuario, s.correo, s.puntos, s.rep, s.peso, s.lecc, s.eqId, s.eqNombre, s.canjes);
+  } catch(e) {}
+}
+cargarSesion();
+</script>
+</body>
+</html>
